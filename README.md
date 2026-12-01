@@ -26,15 +26,16 @@ de agregados con detección de umbrales de contaminación.
 - [Documentación técnica](docs/documentacion_tecnica.docx): arquitectura, operación,
   autenticación multiusuario y estado verificado del acceso privado por Tailscale.
 - [Documento de Justificación original del Sprint 0](docs/justificacion/Documento_Justificacion_Equipo_PC.pdf)
-  (incluye un complemento de integrantes del 22-oct-2026; para la arquitectura implementada,
-  consulta [docs/arquitectura.md](docs/arquitectura.md))
+  (incluye un complemento de integrantes del 22-oct-2026 y conserva una sección de arquitectura
+  en borrador; para la arquitectura implementada, consulta
+  [docs/arquitectura.md](docs/arquitectura.md))
 - [Reporte Técnico de Métricas JSON](docs/reportes/Reporte_Tecnico_Metricas_JSON.pdf)
   (propuesta inicial por lotes) y el [esquema vigente del payload MQTT por lectura](docs/metricas_schema.json)
 - [Diagrama de clases UML en PlantUML](docs/uml/diagrama_clases.puml) (fuente editable y
   actualizada; el [PDF](<docs/uml/Clase UML.pdf>) es una exportación anterior y podría no
   reflejar los últimos cambios del modelo)
 - [Arquitectura de la solución](docs/arquitectura.md) (componentes, flujo de datos,
-  dónde ocurre la concurrencia y la persistencia)
+  modelo OSI capa por capa, concurrencia y persistencia)
 - [Cronograma del proyecto](docs/cronograma/cronograma.xlsx) (9 semanas, 4 sprints)
 - [Convenciones de ramas y commits](CONTRIBUTING.md)
 
@@ -61,6 +62,12 @@ Ruta MQTT: publicador -> Mosquitto -> IngestorMQTT (FastAPI) -> MySQL
 FastAPI consulta MySQL y entrega datos al dashboard por REST/WebSocket.
 
 Ver el detalle completo en [docs/arquitectura.md](docs/arquitectura.md).
+
+**Capas OSI en breve:** las capas 1–3 corresponden al medio, los enlaces e IP que gestionan
+el equipo, Docker y Tailscale; la capa 4 usa TCP y los puertos de API, MQTT y MySQL; las capas
+5–6 cubren de forma conceptual las sesiones y la representación JSON/UTC; la capa 7 reúne
+HTTP/REST, WebSocket, MQTT y el protocolo MySQL. La [explicación por capa y recorrido](docs/arquitectura.md#modelo-osi-aplicado-al-proyecto)
+aclara qué hace el proyecto y qué delega a la infraestructura.
 
 ## Qué tecnologías se usan
 
@@ -89,9 +96,10 @@ recibe las publicaciones MQTT ni guarda datos; eso corresponde al ingestor y a M
 
 En Windows, con MySQL en ejecución y el esquema `monitoreo_ambiental` creado, abre una
 terminal PowerShell en `src\api_fastapi`. Para la ruta MQTT, inicia Docker Desktop y el
-contenedor local de Mosquitto con `docker compose up -d mqtt`. Este comando inicia únicamente
-el broker; la API y el dashboard se ejecutan por separado en la demo local. Configura la cuenta MySQL de aplicación, habilita
-`MQTT_ENABLED=true` y arranca FastAPI. En otra terminal, publica lecturas sintéticas con
+contenedor local de Mosquitto con `docker compose -f compose.mqtt.yaml up -d`. Este comando
+inicia únicamente el broker; la API y el dashboard se ejecutan por separado en la demo local.
+Configura la cuenta MySQL de aplicación, habilita `MQTT_ENABLED=true` y arranca FastAPI. En otra
+terminal, publica lecturas sintéticas con
 `python -m app.simulador_mqtt --sensores 3 --intervalo 2`. Abre `/dashboard/`; verifica el
 estado en `/salud` y las lecturas guardadas en `/estado-clima`. Los comandos completos están
 en la [guía de ingesta MQTT y API](src/api_fastapi/README.md).

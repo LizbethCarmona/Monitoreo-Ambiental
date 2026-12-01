@@ -73,6 +73,16 @@ el dashboard accesible a cualquier persona en Internet. Consulta la
   En pantallas estrechas, las tarjetas se apilan y la lista conserva su desplazamiento dentro
   del borde.
 
+### Relación del dashboard con OSI
+
+El dashboard usa **capa 7** al pedir recursos por HTTP/REST y al actualizarse por WebSocket.
+WebSocket conserva un canal abierto (función de sesión descrita conceptualmente en **capa 5**);
+las respuestas se representan en JSON y las fechas se presentan en la zona horaria indicada
+(**capa 6**). Ambos protocolos viajan sobre TCP (**capa 4**) e IP (**capa 3**). Ethernet,
+Wi-Fi, los puentes virtuales de Docker y el medio físico (**capas 1–2**) los proporcionan el
+sistema operativo y la infraestructura. El dashboard no habla directamente con MQTT ni con
+MySQL. Consulta el [mapa OSI completo](../../docs/arquitectura.md#modelo-osi-aplicado-al-proyecto).
+
 ## Alcance y límites
 
 - El rótulo de ciudad se configura con `CIUDAD_NOMBRE`; el esquema actual no asocia una
@@ -82,8 +92,8 @@ el dashboard accesible a cualquier persona en Internet. Consulta la
   simulador, los valores son sintéticos y no provienen de hardware físico. El origen de los
   mensajes puede ser el simulador o un publicador MQTT configurado.
 - Los valores actuales proceden de la última fila global, no de una selección o promedio entre
-  sensores. Los promedios móviles y las gráficas horarias sí agregan las filas disponibles de
-  todos los sensores.
+  sensores. Los promedios móviles y la tabla horaria agregan las filas disponibles de todos los
+  sensores.
 
 En la verificación del 25-nov-2026 se comprobó el cruce de medianoche: un timestamp del
 26-nov en UTC se muestra como 25-nov en CDMX; las horas del historial siguen siendo UTC. La

@@ -49,6 +49,16 @@ MySQL en Compose, con acceso HTTPS privado por Tailscale; una configuración sep
 para acceso público aún requeriría VM, DNS y reglas de red. Consulta la
 [guía de acceso privado](../api_fastapi/README.md#compartir-de-forma-privada-con-tailscale).
 
+### Relación de la ruta C++ con OSI
+
+Los productores, la cola, los mutex y el pool son concurrencia dentro del proceso; no son capas
+OSI. Cuando `DatabaseManager` conecta con MySQL, el conector C de MariaDB lleva el protocolo
+cliente-servidor MySQL en **capa 7**, normalmente sobre TCP (**capa 4**) e IP (**capa 3**).
+Ethernet/Wi-Fi, las interfaces virtuales y el medio (**capas 1–2**) son responsabilidad del
+sistema operativo y de la infraestructura. Esta ruta no usa HTTP, WebSocket ni MQTT para
+insertar lecturas. El mapa de siete capas y la ruta alternativa están en
+[docs/arquitectura.md](../../docs/arquitectura.md#modelo-osi-aplicado-al-proyecto).
+
 ## Compilar y correr
 
 > **Windows:** el MinGW.org clásico no soporta `std::thread`. Se necesita un mingw-w64 (por
@@ -92,7 +102,7 @@ después configura la cuenta de aplicación con permisos `SELECT` e `INSERT` sob
 (ver [src/database/README.md](../database/README.md)):
 
 ```powershell
-mysql -u root -p < ..\database\schema.sql
+Get-Content ..\database\schema.sql | mysql -u root -p
 ```
 
 ### Compilar

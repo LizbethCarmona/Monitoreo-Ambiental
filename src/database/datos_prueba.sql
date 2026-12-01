@@ -7,6 +7,7 @@
 -- ATENCION: los datos son ALEATORIOS, solo para pruebas de rendimiento.
 -- =====================================================================
 USE monitoreo_ambiental;
+SET SESSION time_zone = '+00:00';
 
 DROP PROCEDURE IF EXISTS generar_datos_prueba;
 DROP PROCEDURE IF EXISTS limpiar_datos_prueba;

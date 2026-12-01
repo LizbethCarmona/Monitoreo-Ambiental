@@ -18,7 +18,7 @@ import os
 import secrets
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, time as datetime_time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -216,6 +216,18 @@ def _fecha_cdmx(dt: datetime) -> str:
     return _fecha_es(dt.astimezone(_ZONA_CDMX))
 
 
+def _rango_dia_cdmx(ahora: datetime) -> tuple[datetime, datetime]:
+    dia_local = ahora.astimezone(_ZONA_CDMX).date()
+    inicio_local = datetime.combine(dia_local, datetime_time.min).replace(tzinfo=_ZONA_CDMX)
+    fin_local = datetime.combine(dia_local + timedelta(days=1), datetime_time.min).replace(
+        tzinfo=_ZONA_CDMX
+    )
+    return (
+        inicio_local.astimezone(timezone.utc).replace(tzinfo=None),
+        fin_local.astimezone(timezone.utc).replace(tzinfo=None),
+    )
+
+
 def _hora_label(dt: datetime) -> str:
     etiqueta = dt.strftime("%I %p").lstrip("0")
     return etiqueta if etiqueta else "12 AM"
@@ -242,6 +254,8 @@ def _nivel_de(umbrales: dict, metrica: str, valor, aplica_a: str = "lectura") ->
 
 @app.get("/estado-clima", summary="Estado del clima actual")
 def get_estado_clima() -> dict:
+    ahora = datetime.now(timezone.utc)
+    inicio_dia_cdmx, fin_dia_cdmx = _rango_dia_cdmx(ahora)
     try:
         conn = db.conectar()
     except (MySQLError, RuntimeError) as exc:
@@ -263,9 +277,9 @@ def get_estado_clima() -> dict:
 
         cursor.execute(
             "SELECT MIN(tmp), MAX(tmp) FROM lecturas "
-            "WHERE timestamp_lectura >= UTC_DATE() "
-            "AND timestamp_lectura < UTC_DATE() + INTERVAL 1 DAY "
-            "AND timestamp_lectura <= UTC_TIMESTAMP()"
+            "WHERE timestamp_lectura >= %s AND timestamp_lectura < %s "
+            "AND timestamp_lectura <= UTC_TIMESTAMP()",
+            (inicio_dia_cdmx, fin_dia_cdmx),
         )
         temp_min, temp_max = cursor.fetchone()
 
@@ -318,7 +332,6 @@ def get_estado_clima() -> dict:
             }
         )
 
-    ahora = datetime.now(timezone.utc)
     return {
         "ciudad": CIUDAD_NOMBRE,
         "fecha": _fecha_cdmx(ahora),
