@@ -16,10 +16,12 @@ cero en Windows, consulta el [manual de usuario](../../docs/manual_usuario.md).
   umbral en una base existente; requiere ejecución explícita con una cuenta autorizada.
 - `datos_prueba.sql`: procedimientos `generar_datos_prueba(sensores, lecturas)` y
   `limpiar_datos_prueba()` para pruebas de volumen/rendimiento.
-- `carga_concurrente.py`: simula N sensores como N hilos escribiendo en paralelo (cada uno con
-  su propia conexión), igual que lo hará `DatabaseManager` en C++, y verifica integridad
-  (transacciones atómicas, rechazo de duplicados, reintentos ante deadlocks).
-- `Base_de_datos_y_pruebas_de_carga.docx`: documento explicativo del equipo de base de datos.
+- `carga_concurrente.py`: simula N sensores como N hilos escribiendo en paralelo, cada uno con
+  su propia conexión, y verifica transacciones atómicas, rechazo de duplicados y reintentos ante
+  deadlocks. Esto difiere de `DatabaseManager` en C++, que comparte una conexión protegida por
+  mutex y serializa su uso.
+- `Base_de_datos_y_pruebas_de_carga.docx`: documento explicativo con una actualización que
+  distingue la prueba Python de la implementación C++ vigente.
 
 ## Qué guarda MySQL y qué no
 
@@ -27,13 +29,18 @@ MySQL Server es el almacén persistente compartido por los productores C++ y la 
 `sensores` es el catálogo; `lecturas` guarda los valores recibidos y sus marcas de tiempo;
 `umbrales` contiene los valores de comparación; `alertas` guarda eventos ligados a una lectura.
 La integridad se protege con claves y transacciones. La API calcula los promedios horarios y
-móviles al consultar; no guarda esos promedios como lecturas ni como alertas.
+móviles al consultar; no guarda esos promedios como lecturas ni como alertas. Las conexiones de
+la API, C++ y la prueba de carga fijan su sesión MySQL en UTC. Las columnas `DATETIME` no
+contienen zona horaria, así que una sesión SQL manual debe ejecutar
+`SET time_zone = '+00:00'` para que sus valores generados también representen UTC.
 
-En la ejecución local, MySQL puede instalarse y administrarse por separado;
-`docker compose up -d mqtt` solo inicia el broker Mosquitto. El despliegue multiusuario actual
-usa Compose para ejecutar MySQL privado en un volumen persistente y FastAPI; Tailscale Serve
-proporciona HTTPS solo a dispositivos autorizados. Al ejecutar `docker compose down` el volumen
-conserva sus registros; no uses `down -v` salvo que quieras borrar de forma permanente la base
+En la ejecución local, MySQL puede instalarse y administrarse por separado. Desde
+`src/api_fastapi`, `docker compose -f compose.mqtt.yaml up -d` inicia solo el broker Mosquitto,
+sin requerir las variables del despliegue multiusuario. El despliegue multiusuario actual usa
+Compose para ejecutar MySQL privado en un volumen persistente y FastAPI; Tailscale Serve
+proporciona HTTPS solo a dispositivos autorizados. Para detener ese stack, usa los mismos
+archivos Compose y el mismo `--env-file` que al iniciarlo, seguidos de `down`; el volumen
+conserva sus registros. No uses `down -v` salvo que quieras borrar de forma permanente la base
 de esa instalación. Consulta la
 [guía de acceso privado](../api_fastapi/README.md#compartir-de-forma-privada-con-tailscale).
 
@@ -42,6 +49,16 @@ por la conexión WebSocket del dashboard, aproximadamente cada 2 s. WebSocket es
 en vivo de salida para la interfaz; no es una tabla, no persiste datos ni reemplaza MySQL.
 Las consultas REST cargan el estado inicial y el historial, y sirven como respaldo temporal
 si WebSocket se desconecta.
+
+### MySQL dentro del modelo OSI
+
+El protocolo cliente-servidor de MySQL es la parte de **capa 7** que emplean `DatabaseManager`
+(conector C de MariaDB) y FastAPI (conector Python). La conexión atraviesa TCP (**capa 4**),
+IP (**capa 3**) y las interfaces/enlaces disponibles (**capas 1–2**); en Compose usa el nombre
+interno `mysql` y el puerto 3306, sin publicación de ese puerto al host. En local se configura
+la dirección de MySQL por `MYSQL_HOST`/`MYSQL_PORT`. SQL, claves foráneas y transacciones ACID
+son responsabilidades de la aplicación y del motor de base de datos, no capas OSI. La tabla
+completa está en [la arquitectura del proyecto](../../docs/arquitectura.md#modelo-osi-aplicado-al-proyecto).
 
 ## Cómo probarlo localmente
 

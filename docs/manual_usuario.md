@@ -69,6 +69,22 @@ compilarlo para ejecutar la demo MQTT descrita en las secciones principales.
 - Los simuladores generan datos ficticios. `sensor_01`, `sensor_02` y `sensor_03` son
   identificadores, no sensores físicos instalados.
 
+### El recorrido explicado con las siete capas OSI
+
+OSI ayuda a ordenar la comunicación, pero el proyecto no programa siete capas propias. Las
+capas inferiores las resuelven el sistema operativo y la infraestructura; la [guía de
+arquitectura](arquitectura.md#modelo-osi-aplicado-al-proyecto) detalla cómo se aplican.
+
+| Capa | En esta demo |
+|---|---|
+| 7. Aplicación | MQTT lleva la lectura al broker/API; REST consulta estado e historial; WebSocket entrega actualizaciones; los conectores hablan con MySQL. El DNS interno de Compose resuelve los nombres de servicio (`api`, `mqtt`, `mysql`). |
+| 6. Presentación | JSON codifica campos y valores; la API normaliza timestamps con zona a UTC; el navegador interpreta el JSON. |
+| 5. Sesión | Se mantienen conexiones MQTT y WebSocket; si el login está habilitado, una cookie firmada identifica la sesión del usuario. |
+| 4. Transporte | TCP lleva los protocolos usando puertos: localmente API 8000, MQTT 1883 y MySQL 3306. QoS 1 es de MQTT, no de TCP. |
+| 3. Red | IP comunica localhost y enruta paquetes entre las redes privadas de Compose; DNS resuelve los nombres de servicio en la capa de aplicación. Tailscale proporciona el acceso remoto autorizado. |
+| 2. Enlace | Ethernet/Wi-Fi y puentes virtuales mueven tramas entre interfaces; los administra el sistema, no la aplicación. |
+| 1. Física | La tarjeta de red y el medio transportan señales. No hay sensores físicos integrados en esta demostración: los simuladores son software. |
+
 ## 2. Requisitos e instalaciones
 
 Necesitas conexión a Internet durante la instalación y al menos 5 GB de espacio libre.
@@ -253,7 +269,7 @@ $clave = Read-Host "Contraseña de monitoreo_app" -AsSecureString
 $env:MYSQL_PASSWORD = [System.Net.NetworkCredential]::new("", $clave).Password
 
 Set-Location .\src\api_fastapi
-docker compose up -d mqtt
+docker compose -f compose.mqtt.yaml up -d
 
 $env:MQTT_ENABLED = "true"
 $env:MQTT_HOST = "127.0.0.1"
@@ -323,13 +339,13 @@ El recorrido para explicarlo es:
 
    ```powershell
    Set-Location "RUTA\A\LA\CARPETA\DEL\PROYECTO\src\api_fastapi"
-   docker compose down
+   docker compose -f compose.mqtt.yaml down
    ```
 
-No uses `docker compose down -v` para detener el stack multiusuario: esa opción elimina el
-volumen persistente de MySQL y borra sus datos. `docker compose down` detiene los servicios
-sin borrar las lecturas. Si ejecutaste únicamente el broker local, las lecturas están en la
-instancia MySQL local configurada para la API.
+El comando anterior detiene únicamente el broker local. Para detener el stack multiusuario,
+usa los mismos archivos Compose y el mismo `--env-file` que usaste al iniciarlo, seguidos de
+`down`. No uses `down -v`: esa opción elimina el volumen persistente de MySQL y borra sus datos.
+Las lecturas del broker local permanecen en la instancia MySQL configurada para la API.
 
 ### Dejar vacío el historial del dashboard (opcional)
 

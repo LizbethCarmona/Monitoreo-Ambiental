@@ -4,7 +4,10 @@
 -- Fuente: JSON de metricas (sensor_id, pm2.5, co2, tmp, timestamp) y UML
 -- Nota: el JSON usa la clave "pm2.5"; en SQL la columna se llama pm25
 --       (el punto no es valido en nombres de columna).
--- Todos los timestamps se guardan en UTC (ISO 8601 del JSON).
+-- Las fechas de entrada se normalizan a UTC. DATETIME no guarda zona horaria:
+-- la API, C++ y carga_concurrente.py configuran sus sesiones MySQL en UTC.
+-- En una sesión SQL manual, ejecuta SET time_zone = '+00:00' antes de
+-- generar fechas con CURRENT_TIMESTAMP.
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS monitoreo_ambiental
@@ -12,6 +15,7 @@ CREATE DATABASE IF NOT EXISTS monitoreo_ambiental
   COLLATE utf8mb4_unicode_ci;
 
 USE monitoreo_ambiental;
+SET SESSION time_zone = '+00:00';
 
 -- ---------------------------------------------------------------------
 -- 1. SENSORES: catalogo de dispositivos IoT

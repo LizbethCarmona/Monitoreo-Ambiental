@@ -62,8 +62,9 @@ Luego abre `http://127.0.0.1:8000/docs` para la documentación interactiva (Swag
 prueba directamente:
 
 - `GET /estado-clima` — implementado por `get_estado_clima()`: última lectura
-  global, mínimo/máximo de temperatura del día UTC, promedios móviles de PM2.5 (24 h) y
-  CO2 (8 h), y agregados observados por hora, calculados sobre la tabla `lecturas`. Los
+  global, mínimo/máximo de temperatura del día calendario de Ciudad de México,
+  promedios móviles de PM2.5 (24 h) y CO2 (8 h), y agregados observados por hora,
+  calculados sobre la tabla `lecturas`. Los
   promedios son `AVG` aritméticos
   de todas las filas de todos los sensores en cada ventana; no están ponderados por tiempo ni
   exigen una cobertura mínima. `sensores_activos` cuenta filas con `activo = 1` en el catálogo,
@@ -90,6 +91,25 @@ prueba directamente:
 - `http://127.0.0.1:8000/dashboard/` — dashboard web (ver [src/dashboard/](../dashboard)),
   que recibe actualizaciones por WebSocket; usa REST para la carga inicial, el historial y
   consultas temporales si WebSocket se desconecta y está reconectando.
+
+### Capas OSI que usa la API
+
+- **Capa 7 (aplicación):** FastAPI implementa HTTP/REST y el upgrade a WebSocket; el cliente
+  Paho implementa MQTT 3.1.1; `mysql-connector-python` usa el protocolo cliente-servidor MySQL.
+  Aquí se validan topics/payloads, se ejecutan consultas y se gestionan ACK y transacciones.
+- **Capa 6 (presentación):** el payload MQTT y las respuestas REST/WebSocket son JSON UTF-8;
+  las fechas con zona se normalizan a UTC. Tailscale Serve proporciona HTTPS/TLS al acceder
+  de forma privada; la ubicación exacta de TLS en OSI depende del esquema didáctico usado.
+- **Capa 5 (sesión):** se mantiene el ciclo de vida de WebSocket y del cliente MQTT. Con login
+  habilitado, una cookie de sesión firmada identifica al usuario; esto no crea una capa OSI
+  independiente en el código.
+- **Capa 4 (transporte):** TCP transporta HTTP/WebSocket hacia la API, MQTT hacia el broker y
+  MySQL hacia su servidor. En local los puertos usuales son 8000, 1883 y 3306; Compose usa los
+  puertos internos y no publica MySQL al host. QoS 1 pertenece a MQTT, no a TCP.
+
+La API no implementa capas físicas, de enlace o encaminamiento IP: las proporcionan Windows o
+Linux, Docker y, en el acceso remoto, Tailscale. El flujo y el mapeo completo de las siete capas
+están en [la arquitectura OSI del proyecto](../../docs/arquitectura.md#modelo-osi-aplicado-al-proyecto).
 
 ### Ejecutar localmente la demo multiusuario completa
 
@@ -174,7 +194,7 @@ define `$env:MQTT_CLIENT_ID = "monitoreo-api-local"` antes de iniciar Uvicorn.
 1. Inicia un broker solo de desarrollo en localhost desde `src/api_fastapi`:
 
    ```powershell
-   docker compose up -d mqtt
+   docker compose -f compose.mqtt.yaml up -d
    ```
 
    Este broker de demostración permite mensajes anónimos y debe exponerse únicamente a la
@@ -200,7 +220,7 @@ El simulador incluido fecha las lecturas 2 segundos antes para absorber desfases
 entre el reloj del host y el de Docker; los publicadores reales deben sincronizar sus relojes,
 porque la API rechaza timestamps futuros.
 Para apagar el simulador, pulsa `Ctrl+C` en su terminal. Para apagar el broker de desarrollo,
-ejecuta `docker compose down` desde esta carpeta.
+ejecuta `docker compose -f compose.mqtt.yaml down` desde esta carpeta.
 
 ## Para ver datos cambiando en vivo
 
@@ -218,7 +238,7 @@ Instala las dependencias de desarrollo una vez desde la raíz del repositorio:
 ```
 
 Después ejecuta la suite desde `src\api_fastapi`. Para incluir la prueba contra un broker
-Mosquitto real, inicia antes `docker compose up -d mqtt` y define
+Mosquitto real, inicia antes `docker compose -f compose.mqtt.yaml up -d` y define
 `$env:MQTT_TEST_BROKER = "127.0.0.1"`:
 
 ```powershell

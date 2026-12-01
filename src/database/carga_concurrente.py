@@ -4,8 +4,10 @@ Semana 4 - Prueba de carga concurrente sobre monitoreo_ambiental.
 
 Simula N sensores como N hilos. Cada hilo abre su propia conexion y guarda
 lecturas dentro de una TRANSACCION (lectura + alerta si PM2.5 supera el umbral
-critico), igual que lo hara DatabaseManager en C++. Tambien fuerza lecturas
-duplicadas (error 1062) y reintenta ante deadlocks (error 1213).
+critico). A diferencia de DatabaseManager en C++, que comparte una conexion
+protegida por mutex, esta prueba utiliza una conexion MySQL por hilo y fija
+cada sesion en UTC. Tambien fuerza lecturas duplicadas (error 1062) y reintenta
+ante deadlocks (error 1213).
 
 Requisitos:  pip install mysql-connector-python
 Uso:
@@ -40,11 +42,21 @@ def conectar(args):
             "$clave = Read-Host 'Contraseña MySQL' -AsSecureString; "
             "$env:MYSQL_PASSWORD = [System.Net.NetworkCredential]::new('', $clave).Password"
         )
-    return mysql.connector.connect(
+    conn = mysql.connector.connect(
         host=args.host, port=args.puerto, user=args.usuario,
         password=os.environ.get("MYSQL_PASSWORD", ""),
         database=args.base, autocommit=False,
     )
+    try:
+        cur = conn.cursor()
+        try:
+            cur.execute("SET SESSION time_zone = '+00:00'")
+        finally:
+            cur.close()
+    except Error:
+        conn.close()
+        raise
+    return conn
 
 
 def leer_umbral_critico(args):
@@ -151,7 +163,7 @@ def verificar(args, prefijo, esperado_ok, esperado_alertas):
     print(f"Alertas de esta prueba:       {n_alert}  (esperadas: {esperado_alertas})")
     print(f"Alertas sin lectura (huerf.): {huerfanas}  (debe ser 0)")
     ok = (n_lect == esperado_ok and n_alert == esperado_alertas and huerfanas == 0)
-    print("RESULTADO:", "OK, sin corrupcion" if ok else "REVISAR: hay inconsistencias")
+    print("RESULTADO:", "OK, sin corrupción" if ok else "REVISAR: hay inconsistencias")
     return ok
 
 

@@ -15,6 +15,7 @@ from app.main import (
     _cargar_umbrales,
     _fecha_cdmx,
     _nivel_de,
+    _rango_dia_cdmx,
     get_estado_clima,
     get_historial_alertas,
 )
@@ -61,9 +62,10 @@ class CursorEstadoClimaDePrueba:
     def __init__(self):
         self.tipo_consulta = None
         self.consulta_horaria = None
+        self.parametros_temperatura = None
         self.consultas = []
 
-    def execute(self, consulta):
+    def execute(self, consulta, parametros=None):
         self.consultas.append(consulta)
         if consulta.startswith("SELECT metrica"):
             self.tipo_consulta = "umbrales"
@@ -73,6 +75,7 @@ class CursorEstadoClimaDePrueba:
             self.tipo_consulta = "ultima"
         elif "MIN(tmp)" in consulta:
             self.tipo_consulta = "temperatura_dia"
+            self.parametros_temperatura = parametros
         elif "DATE_FORMAT(timestamp_lectura" in consulta:
             self.tipo_consulta = "horas"
             self.consulta_horaria = consulta
@@ -185,6 +188,14 @@ class PruebasUmbrales(unittest.TestCase):
 
         self.assertEqual(_fecha_cdmx(instante), "Miercoles, 25 nov")
 
+    def test_rango_de_dia_usa_medianoche_local_convertida_a_utc(self):
+        instante = datetime(2026, 11, 26, 1, 30, tzinfo=timezone.utc)
+
+        self.assertEqual(
+            _rango_dia_cdmx(instante),
+            (datetime(2026, 11, 25, 6), datetime(2026, 11, 26, 6)),
+        )
+
     def test_carga_y_separa_aplicabilidad(self):
         cursor = CursorDePrueba()
         umbrales = _cargar_umbrales(cursor)
@@ -202,7 +213,12 @@ class PruebasUmbrales(unittest.TestCase):
 
     def test_estado_clima_expone_promedios_horarios_con_fecha_y_clasificacion(self):
         conexion = ConexionEstadoClimaDePrueba()
-        with patch("app.main.db.conectar", return_value=conexion):
+        inicio = datetime(2026, 11, 25, 6)
+        fin = datetime(2026, 11, 26, 6)
+        with (
+            patch("app.main.db.conectar", return_value=conexion),
+            patch("app.main._rango_dia_cdmx", return_value=(inicio, fin)),
+        ):
             respuesta = get_estado_clima()
 
         self.assertEqual(
@@ -234,6 +250,7 @@ class PruebasUmbrales(unittest.TestCase):
         for consulta in consultas_temporales:
             self.assertIn("timestamp_lectura <= UTC_TIMESTAMP()", consulta)
         self.assertIn("LIMIT 24", conexion.cursor_de_prueba.consulta_horaria)
+        self.assertEqual(conexion.cursor_de_prueba.parametros_temperatura, (inicio, fin))
         self.assertTrue(conexion.cerrada)
 
     def test_historial_responde_con_total_y_limite_solicitado(self):

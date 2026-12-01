@@ -6,10 +6,10 @@
    una cuenta de aplicación; configura `MYSQL_*` en la terminal PowerShell desde la que se
    iniciará Uvicorn. Las variables no se transfieren entre terminales; si Uvicorn ya estaba
    activo en otra, detenlo con `Ctrl+C` y vuelve a iniciarlo en la terminal configurada.
-2. Para la demostración local MQTT, inicia Docker Desktop y el broker Mosquitto (`docker compose
-   up -d mqtt` desde `src/api_fastapi`). En el despliegue multiusuario que se demuestra al equipo,
-   Compose inicia FastAPI, MySQL persistente, Mosquitto y el simulador; Tailscale Serve publica
-   HTTPS solo al tailnet autorizado. Consulta la
+2. Para la demostración local MQTT, inicia Docker Desktop y el broker Mosquitto con
+   `docker compose -f compose.mqtt.yaml up -d` desde `src/api_fastapi`. En el despliegue
+   multiusuario que se demuestra al equipo, Compose inicia FastAPI, MySQL persistente, Mosquitto
+   y el simulador; Tailscale Serve publica HTTPS solo al tailnet autorizado. Consulta la
    [guía de acceso privado](../src/api_fastapi/README.md#compartir-de-forma-privada-con-tailscale).
    La ruta C++ directa a MySQL no requiere Docker.
 3. Enciende FastAPI con `MQTT_ENABLED=true`; revisa `/salud` y comprueba MySQL y MQTT.
@@ -27,6 +27,33 @@
 8. Abre el historial de alertas desde el dashboard. Explica que “activas” son las alertas aún
    no atendidas, mientras que el historial incluye atendidas y no atendidas; ambas se generan
    por lecturas puntuales. Los promedios móviles se muestran aparte y no crean alertas guardadas.
+
+## Explicación OSI para la presentación
+
+El proyecto utiliza las capas de red; no implementa físicamente las siete. Para explicar el
+recorrido de una lectura MQTT, puede presentarse de abajo hacia arriba:
+
+1. **Física:** la tarjeta Ethernet/Wi-Fi y el medio transportan señales; en la demo no hay sensor
+   físico, sino un simulador.
+2. **Enlace:** el sistema operativo y Docker usan interfaces, tramas y puentes virtuales; el
+   código de la aplicación no manipula direcciones MAC.
+3. **Red:** IP lleva el tráfico a localhost o enruta paquetes entre servicios privados de
+   Compose; DNS resuelve sus nombres en la capa de aplicación. Tailscale permite el acceso
+   remoto solo a dispositivos autorizados.
+4. **Transporte:** TCP conecta los puertos de MQTT (1883), API (8000) y MySQL (3306). MQTT QoS 1
+   es una regla de entrega de aplicación, no una propiedad de TCP.
+5. **Sesión:** el cliente mantiene la conexión MQTT y el navegador la conexión WebSocket; el
+   login, cuando está habilitado, conserva una sesión firmada.
+6. **Presentación:** MQTT y la API intercambian JSON; las fechas se normalizan a UTC y el
+   navegador decodifica los snapshots. HTTPS añade cifrado TLS en el acceso privado.
+7. **Aplicación:** MQTT entrega la lectura a Mosquitto y FastAPI; la API valida y persiste en
+   MySQL. REST y WebSocket presentan los resultados al dashboard.
+
+La ruta C++ es distinta: productor → cola → consumidores → `DatabaseManager` → MySQL; no usa
+MQTT ni FastAPI para escribir. Tanto C++ como la API sí usan la pila de red al conectarse al
+servidor MySQL. Mutex, cola y transacciones son mecanismos de concurrencia/persistencia, no
+capas OSI. La explicación técnica detallada está en
+[docs/arquitectura.md](arquitectura.md#modelo-osi-aplicado-al-proyecto).
 
 ## Recorrido MQTT comprobado en Windows
 
