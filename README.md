@@ -10,10 +10,10 @@ de agregados con detección de umbrales de contaminación.
 | Rol Scrum | Integrante |
 |---|---|
 | Product Owner | Ríos Olivares César Antonio |
-| Scrum Master | Carmona Orea Lizbeth |
+| Scrum Master | Delgadillo Escartín Eduardo Abraham |
 | Dev Team (Base de Datos) | Delgadillo Escartín Eduardo Abraham |
 | Dev Team (Núcleo concurrente) | Gutiérrez Ponce Sebastián, Delgadillo Escartín Eduardo Abraham |
-| Dev Team (Servicio/Red) | Gutiérrez Ponce Sebastián, Carmona Orea Lizbeth |
+| Dev Team (Servicio/Red) | Gutiérrez Ponce Sebastián, Delgadillo Escartín Eduardo Abraham |
 
 ## Documentación
 
