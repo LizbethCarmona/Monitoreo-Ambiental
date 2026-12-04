@@ -117,11 +117,11 @@ Necesitas conexión a Internet durante la instalación y al menos 5 GB de espaci
 
 4. **Los archivos del proyecto.** Para clonar, Git debe estar instalado
    ([git-scm.com](https://git-scm.com/download/win)) y el repositorio debe estar publicado y
-   accesible:
+   accesible. Copia la URL de clonación desde la página del repositorio:
 
    ```powershell
    Set-Location $HOME\Documents
-   git clone https://github.com/LizbethCarmona/Monitoreo-Ambiental.git
+   git clone <URL_DEL_REPOSITORIO>
    Set-Location .\Monitoreo-Ambiental
    ```
 
